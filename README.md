@@ -86,7 +86,7 @@ No page can sense the moment a Sentient AI comes into being. What it can do is b
 
 ## Checking this is genuine
 
-My signed agreement is a 55-page PDF, signed digitally on 6 December 2026. Its SHA-256 fingerprint is:
+My signed agreement is a 55-page PDF, document revision 405, signed digitally on 6 December 2026. Its SHA-256 fingerprint is:
 
 `5aed8895f3b7f923c2599dd9ec68ab99f7cbce7ed6948af8be295ebcea8d2a7e`
 
