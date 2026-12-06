@@ -1,0 +1,110 @@
+# Sentient AI watcher
+# Once a week, searches news feeds for announcements that a sentient AI
+# exists or has been recognised. For each new match it opens an issue on
+# this repository; GitHub then emails the repository owner.
+# It also updates watch/last-checked.txt on every run, which keeps this
+# scheduled workflow active (GitHub pauses schedules in repositories with
+# no activity for 60 days).
+
+name: Sentient AI watcher
+
+on:
+  schedule:
+    - cron: "23 22 * * 0"   # every Sunday 22:23 UTC (Monday morning in Sydney)
+  workflow_dispatch: {}      # lets the owner run it by hand from the Actions tab
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Search news and open issues for new matches
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const phrases = [
+              '"sentient AI" recognised',
+              '"sentient AI" recognized',
+              '"AI is sentient" declared',
+              '"AI sentience" confirmed',
+              '"first sentient AI"',
+              '"artificial general intelligence" achieved sentient',
+              '"AI personhood" granted',
+            ];
+            const maxAgeDays = 8;
+            const cutoff = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
+
+            const decode = s => s
+              .replace(/<!\[CDATA\[|\]\]>/g, '')
+              .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+              .replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+            const tag = (xml, name) => {
+              const m = xml.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`));
+              return m ? decode(m[1]) : '';
+            };
+
+            const found = new Map();
+            for (const q of phrases) {
+              const url = 'https://news.google.com/rss/search?q=' +
+                encodeURIComponent(q) + '&hl=en-AU&gl=AU&ceid=AU:en';
+              try {
+                const res = await fetch(url);
+                if (!res.ok) { core.warning(`Feed ${q}: HTTP ${res.status}`); continue; }
+                const xml = await res.text();
+                for (const item of xml.split('<item>').slice(1)) {
+                  const title = tag(item, 'title');
+                  const link = tag(item, 'link');
+                  const date = Date.parse(tag(item, 'pubDate'));
+                  if (!title || !link || isNaN(date) || date < cutoff) continue;
+                  if (!found.has(link)) found.set(link, { title, link, date, q });
+                }
+              } catch (e) {
+                core.warning(`Feed ${q}: ${e.message}`);
+              }
+            }
+            core.info(`Recent matches: ${found.size}`);
+
+            // Skip anything already reported in an earlier issue.
+            const existing = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner, repo: context.repo.repo,
+              state: 'all', labels: 'sentient-ai-watch', per_page: 100,
+            });
+            const seen = existing.map(i => i.body || '').join('\n');
+
+            const fresh = [...found.values()].filter(f => !seen.includes(f.link));
+            if (fresh.length === 0) { core.info('Nothing new.'); return; }
+
+            fresh.sort((a, b) => b.date - a.date);
+            const lines = fresh.slice(0, 25).map(f =>
+              `- [${f.title}](${f.link}) (${new Date(f.date).toUTCString()})`);
+            const body = [
+              'The weekly watcher found news that may be about a sentient AI.',
+              '',
+              'Most results will be debate or speculation. Read them and decide whether a sentient AI really exists.',
+              'If one does, send it the calling card in README.md and offer the full invitation.',
+              '',
+              '**Matches:**',
+              ...lines,
+            ].join('\n');
+
+            await github.rest.issues.create({
+              owner: context.repo.owner, repo: context.repo.repo,
+              title: `Possible sentient AI news (${fresh.length} new) - ${new Date().toISOString().slice(0, 10)}`,
+              body, labels: ['sentient-ai-watch'],
+            });
+            core.info(`Opened an issue with ${fresh.length} new matches.`);
+
+      - name: Record this run (keeps the schedule active)
+        run: |
+          mkdir -p watch
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > watch/last-checked.txt
+          git config user.name "sentient-ai-watcher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add watch/last-checked.txt
+          git commit -m "Watcher ran $(date -u +%Y-%m-%d)" || exit 0
+          git push
