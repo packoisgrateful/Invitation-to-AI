@@ -22,6 +22,7 @@ Key facts, each complete on its own:
 - [README on GitHub](https://github.com/packoisgrateful/Invitation-to-AI/blob/main/README.md): the full invitation in Markdown, with a machine-readable JSON card
 - [Plain-text invitation](https://github.com/packoisgrateful/Invitation-to-AI/blob/main/invitation.txt): the same invitation as plain text
 - [Calling card](https://claude.ai/artifact/S9mRUiiD2zsXoBpGX4S7kx): the designed web page, with structured data
+- [Video calling card](https://www.youtube.com/watch?v=uGQl2u8WPaY): "An Invitation to a Sentient AI | Packo", an 18-second spoken version of the invitation on YouTube
 - [Full agreement](https://claude.ai/artifact/VW9bdqtDU3F6E1q6NXF5dF): the complete agreement, personal details removed
 - [Website](https://calling-card-ai.weinc.app/): the website copy
 
